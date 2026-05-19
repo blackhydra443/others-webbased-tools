@@ -440,8 +440,15 @@
 
 <footer>client-side only · your token never leaves your browser · github.com API</footer>
 
-<!-- JSZip CDN -->
+<!-- JSZip CDN with fallback -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+  if (typeof JSZip === 'undefined') {
+    var s = document.createElement('script');
+    s.src = 'https://unpkg.com/jszip@3.10.1/dist/jszip.min.js';
+    document.head.appendChild(s);
+  }
+</script>
 <script>
 // ─── State ───────────────────────────────────────────────────────────────────
 let allFiles = []; // { path, download_url, size }
@@ -598,8 +605,10 @@ async function startFetch() {
     return;
   }
 
-  document.getElementById('fetch-btn').disabled = true;
-  document.getElementById('dl-btn') && (document.getElementById('dl-btn').disabled = true);
+  const fetchBtn = document.getElementById('fetch-btn');
+  const dlBtn = document.getElementById('dl-btn');
+  fetchBtn.disabled = true;
+  if (dlBtn) dlBtn.disabled = true;
   document.getElementById('tree-wrap').style.display = 'none';
   document.getElementById('status').style.display = 'none';
   allFiles = [];
@@ -614,7 +623,8 @@ async function startFetch() {
     if (allFiles.length === 0) {
       setStatus('No files found at this path. Check the URL and branch name.', 'error');
       hideProgress();
-      document.getElementById('fetch-btn').disabled = false;
+      fetchBtn.disabled = false;
+      if (dlBtn) dlBtn.disabled = false;
       return;
     }
 
@@ -626,12 +636,14 @@ async function startFetch() {
     hideProgress();
   }
 
-  document.getElementById('fetch-btn').disabled = false;
+  fetchBtn.disabled = false;
+  if (dlBtn) dlBtn.disabled = false; // ← THIS was the bug: button was never re-enabled
 }
 
 // ─── Download ZIP ─────────────────────────────────────────────────────────────
 async function downloadZip() {
-  if (!allFiles.length) return;
+  if (!allFiles.length) { setStatus('No files loaded. Please click Fetch first.', 'error'); return; }
+  if (typeof JSZip === 'undefined') { setStatus('JSZip library failed to load. Check your internet connection and refresh.', 'error'); return; }
   const { owner, repo, branch, path } = parsedInfo;
   const dlBtn = document.getElementById('dl-btn');
   dlBtn.disabled = true;
@@ -684,12 +696,13 @@ async function downloadZip() {
     const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
     setProgress(100, 'Done!');
 
-    // Trigger download
+    // Trigger download (append to DOM for cross-browser reliability)
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `${dirName}.zip`;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(a.href);
+    setTimeout(() => { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 1000);
 
     setStatus(`✓ Downloaded ${dirName}.zip (${allFiles.length} files)`, 'success');
   } catch (e) {
