@@ -419,10 +419,12 @@
       <div class="tree-stats" id="tree-stats"></div>
     </div>
     <div id="file-tree"></div>
-    <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
-      <button class="btn btn-primary" id="dl-btn" onclick="downloadZip()">⬇ Download ZIP</button>
-      <button class="btn btn-secondary" onclick="resetAll()">✕ Reset</button>
-    </div>
+  </div>
+
+  <!-- Action buttons always visible -->
+  <div id="action-btns" style="display:none;margin-bottom:20px;display:none;">
+    <button class="btn btn-primary" id="dl-btn" onclick="downloadZip()" style="min-width:160px;">⬇ Download ZIP</button>
+    <button class="btn btn-secondary" onclick="resetAll()" style="margin-left:10px;">✕ Reset</button>
   </div>
 
   <!-- Info -->
@@ -592,6 +594,10 @@ function renderTree(files) {
   document.getElementById('tree-stats').textContent =
     `${files.length} files · ${formatSize(totalSize)}`;
   document.getElementById('tree-wrap').style.display = 'block';
+  const ab = document.getElementById('action-btns');
+  ab.style.display = 'flex';
+  ab.style.gap = '10px';
+  ab.style.flexWrap = 'wrap';
 }
 
 // ─── Main fetch ───────────────────────────────────────────────────────────────
@@ -606,9 +612,7 @@ async function startFetch() {
   }
 
   const fetchBtn = document.getElementById('fetch-btn');
-  const dlBtn = document.getElementById('dl-btn');
   fetchBtn.disabled = true;
-  if (dlBtn) dlBtn.disabled = true;
   document.getElementById('tree-wrap').style.display = 'none';
   document.getElementById('status').style.display = 'none';
   allFiles = [];
@@ -624,7 +628,6 @@ async function startFetch() {
       setStatus('No files found at this path. Check the URL and branch name.', 'error');
       hideProgress();
       fetchBtn.disabled = false;
-      if (dlBtn) dlBtn.disabled = false;
       return;
     }
 
@@ -637,7 +640,6 @@ async function startFetch() {
   }
 
   fetchBtn.disabled = false;
-  if (dlBtn) dlBtn.disabled = false; // ← THIS was the bug: button was never re-enabled
 }
 
 // ─── Download ZIP ─────────────────────────────────────────────────────────────
@@ -646,7 +648,8 @@ async function downloadZip() {
   if (typeof JSZip === 'undefined') { setStatus('JSZip library failed to load. Check your internet connection and refresh.', 'error'); return; }
   const { owner, repo, branch, path } = parsedInfo;
   const dlBtn = document.getElementById('dl-btn');
-  dlBtn.disabled = true;
+  dlBtn.style.opacity = '0.7';
+  dlBtn.style.pointerEvents = 'none';
   dlBtn.textContent = '⏳ Zipping…';
 
   const zip = new JSZip();
@@ -709,7 +712,8 @@ async function downloadZip() {
     setStatus('Download error: ' + e.message, 'error');
   }
 
-  dlBtn.disabled = false;
+  dlBtn.style.opacity = '';
+  dlBtn.style.pointerEvents = '';
   dlBtn.textContent = '⬇ Download ZIP';
 }
 
@@ -720,6 +724,7 @@ function resetAll() {
   document.getElementById('url-input').value = '';
   document.getElementById('status').style.display = 'none';
   document.getElementById('tree-wrap').style.display = 'none';
+  document.getElementById('action-btns').style.display = 'none';
   hideProgress();
 }
 
