@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitHub Directory Downloader</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;800&display=swap');
+
+  :root {
+    --bg: #0a0c10;
+    --surface: #111318;
+    --surface2: #1a1d25;
+    --border: #2a2d38;
+    --accent: #3fb950;
+    --accent2: #58a6ff;
+    --warn: #f78166;
+    --text: #e6edf3;
+    --muted: #7d8590;
+    --code-bg: #161b22;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'JetBrains Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px 80px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* Grid bg */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(63,185,80,.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(63,185,80,.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .glow {
+    position: fixed;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(63,185,80,.07) 0%, transparent 70%);
+    top: -200px; left: 50%;
+    transform: translateX(-50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 760px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+
+  .logo svg {
+    width: 40px; height: 40px;
+    fill: var(--accent);
+    filter: drop-shadow(0 0 12px rgba(63,185,80,.5));
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(1.6rem, 4vw, 2.4rem);
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  h1 span { color: var(--accent); }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: .8rem;
+    margin-top: 8px;
+    letter-spacing: .05em;
+  }
+
+  /* Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px;
+    margin-bottom: 20px;
+    transition: border-color .2s;
+  }
+  .card:focus-within { border-color: var(--accent); }
+
+  .card-title {
+    font-size: .7rem;
+    letter-spacing: .12em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title::before {
+    content: '';
+    display: inline-block;
+    width: 8px; height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 6px var(--accent);
+  }
+
+  .input-row {
+    display: flex;
+    gap: 10px;
+  }
+
+  input[type="text"], input[type="password"] {
+    flex: 1;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: .85rem;
+    outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+
+  input[type="text"]:focus, input[type="password"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(63,185,80,.12);
+  }
+
+  input::placeholder { color: var(--muted); }
+
+  .btn {
+    padding: 12px 22px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: .85rem;
+    font-weight: 700;
+    transition: all .15s;
+    white-space: nowrap;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+    box-shadow: 0 0 20px rgba(63,185,80,.25);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: #50e060;
+    box-shadow: 0 0 28px rgba(63,185,80,.4);
+    transform: translateY(-1px);
+  }
+  .btn-primary:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  .token-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .token-toggle {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 4px;
+    font-size: .75rem;
+    font-family: 'JetBrains Mono', monospace;
+    transition: color .2s;
+    white-space: nowrap;
+  }
+  .token-toggle:hover { color: var(--accent2); }
+
+  .token-link {
+    font-size: .72rem;
+    color: var(--accent2);
+    text-decoration: none;
+    white-space: nowrap;
+    opacity: .8;
+    transition: opacity .2s;
+  }
+  .token-link:hover { opacity: 1; text-decoration: underline; }
+
+  /* Status */
+  #status {
+    display: none;
+    padding: 14px 18px;
+    border-radius: 8px;
+    font-size: .8rem;
+    margin-bottom: 20px;
+    border-left: 3px solid;
+    animation: slideIn .2s ease;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  #status.info    { background: rgba(88,166,255,.08);  border-color: var(--accent2); color: var(--accent2); }
+  #status.success { background: rgba(63,185,80,.08);   border-color: var(--accent);  color: var(--accent);  }
+  #status.error   { background: rgba(247,129,102,.08); border-color: var(--warn);    color: var(--warn);    }
+
+  /* Progress */
+  #progress-wrap {
+    display: none;
+    margin-bottom: 20px;
+  }
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: .72rem;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .progress-bar-bg {
+    background: var(--surface2);
+    border-radius: 99px;
+    height: 6px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #50e060);
+    border-radius: 99px;
+    transition: width .3s ease;
+    box-shadow: 0 0 8px rgba(63,185,80,.5);
+    width: 0%;
+  }
+
+  /* File tree */
+  #tree-wrap {
+    display: none;
+  }
+  .tree-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .tree-stats {
+    font-size: .72rem;
+    color: var(--muted);
+  }
+  #file-tree {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 12px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .tree-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px;
+    border-radius: 4px;
+    font-size: .78rem;
+    color: var(--muted);
+    transition: background .15s;
+    cursor: default;
+  }
+  .tree-item:hover { background: rgba(255,255,255,.03); }
+  .tree-item.file { color: var(--text); }
+  .tree-item.dir  { color: var(--accent2); font-weight: 500; }
+  .tree-item.skip { color: var(--muted); text-decoration: line-through; opacity: .5; }
+
+  .tree-icon { font-size: .9rem; flex-shrink: 0; }
+  .tree-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tree-size { font-size: .68rem; color: var(--muted); flex-shrink: 0; }
+
+  /* Info box */
+  .info-box {
+    background: rgba(88,166,255,.06);
+    border: 1px solid rgba(88,166,255,.2);
+    border-radius: 8px;
+    padding: 14px 18px;
+    font-size: .75rem;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+  .info-box strong { color: var(--accent2); }
+
+  .hint {
+    font-size: .7rem;
+    color: var(--muted);
+    margin-top: 10px;
+    line-height: 1.6;
+  }
+  .hint code {
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: var(--accent);
+    font-size: .7rem;
+  }
+
+  footer {
+    margin-top: 48px;
+    text-align: center;
+    font-size: .7rem;
+    color: var(--muted);
+    opacity: .6;
+  }
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<div class="container">
+
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+        <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38
+          0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13
+          -.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87
+          2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95
+          0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12
+          0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09
+          2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08
+          2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65
+          3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2
+          0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+      </svg>
+      <h1>GitHub Dir <span>Downloader</span></h1>
+    </div>
+    <p class="subtitle">// download any public or private repository subdirectory as .zip</p>
+  </header>
+
+  <!-- URL Input -->
+  <div class="card">
+    <div class="card-title">Repository Directory URL</div>
+    <div class="input-row">
+      <input type="text" id="url-input"
+        placeholder="https://github.com/owner/repo/tree/branch/path/to/dir"
+        autocomplete="off" spellcheck="false">
+      <button class="btn btn-primary" id="fetch-btn" onclick="startFetch()">Fetch</button>
+    </div>
+    <p class="hint">
+      Paste any GitHub directory URL, e.g.
+      <code>https://github.com/vercel/next.js/tree/main/examples/blog</code>
+    </p>
+  </div>
+
+  <!-- Token -->
+  <div class="card">
+    <div class="card-title">GitHub Token <span style="color:var(--muted);font-size:.65rem;margin-left:6px">(optional — required for private repos)</span></div>
+    <div class="token-row">
+      <input type="password" id="token-input" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="off" spellcheck="false">
+      <button class="token-toggle" onclick="toggleToken()">show</button>
+    </div>
+    <div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <a class="token-link" href="https://github.com/settings/tokens/new?description=Download%20GitHub%20directory&scopes=repo" target="_blank" rel="noopener">
+        ↗ Generate token (classic, repo scope)
+      </a>
+      <span style="color:var(--muted);font-size:.68rem;">Token is stored in localStorage, never sent anywhere except api.github.com</span>
+    </div>
+  </div>
+
+  <!-- Status -->
+  <div id="status"></div>
+
+  <!-- Progress -->
+  <div id="progress-wrap">
+    <div class="progress-label">
+      <span id="progress-text">Fetching file tree…</span>
+      <span id="progress-pct">0%</span>
+    </div>
+    <div class="progress-bar-bg">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
+  </div>
+
+  <!-- Tree -->
+  <div id="tree-wrap" class="card">
+    <div class="tree-header">
+      <div class="card-title" style="margin-bottom:0">Files found</div>
+      <div class="tree-stats" id="tree-stats"></div>
+    </div>
+    <div id="file-tree"></div>
+    <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
+      <button class="btn btn-primary" id="dl-btn" onclick="downloadZip()">⬇ Download ZIP</button>
+      <button class="btn btn-secondary" onclick="resetAll()">✕ Reset</button>
+    </div>
+  </div>
+
+  <!-- Info -->
+  <div class="info-box">
+    <strong>How it works:</strong> Uses the GitHub Contents API to recursively list files in a directory,
+    then fetches each file and packages them into a <strong>.zip</strong> in your browser using JSZip —
+    no server, no uploads, 100% client-side.<br><br>
+    <strong>Rate limits:</strong> Unauthenticated = 60 req/hr. With a token = 5,000 req/hr.
+    Large directories (1000+ files) require a token.<br><br>
+    <strong>Private repos:</strong> Add a personal access token with <strong>repo</strong> scope above.
+    Tokens are saved to <code>localStorage</code> on your device only.
+  </div>
+
+</div>
+
+<footer>client-side only · your token never leaves your browser · github.com API</footer>
+
+<!-- JSZip CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+let allFiles = []; // { path, download_url, size }
+let parsedInfo = null;
+
+// ─── On load: restore token ──────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  const saved = localStorage.getItem('gh_token');
+  if (saved) document.getElementById('token-input').value = saved;
+  // check ?url= param
+  const params = new URLSearchParams(location.search);
+  if (params.get('url')) {
+    document.getElementById('url-input').value = params.get('url');
+  }
+});
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+function getToken() {
+  const t = document.getElementById('token-input').value.trim();
+  if (t) localStorage.setItem('gh_token', t);
+  return t;
+}
+
+function toggleToken() {
+  const el = document.getElementById('token-input');
+  const btn = event.target;
+  if (el.type === 'password') { el.type = 'text'; btn.textContent = 'hide'; }
+  else { el.type = 'password'; btn.textContent = 'show'; }
+}
+
+function setStatus(msg, type='info') {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = type;
+  el.style.display = 'block';
+}
+
+function setProgress(pct, text) {
+  document.getElementById('progress-wrap').style.display = 'block';
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('progress-pct').textContent = Math.round(pct) + '%';
+  if (text) document.getElementById('progress-text').textContent = text;
+}
+
+function hideProgress() {
+  document.getElementById('progress-wrap').style.display = 'none';
+}
+
+function formatSize(bytes) {
+  if (!bytes) return '';
+  if (bytes < 1024) return bytes + 'B';
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + 'KB';
+  return (bytes/1024/1024).toFixed(1) + 'MB';
+}
+
+function parseGitHubURL(url) {
+  url = url.trim().replace(/\/$/, '');
+  // Match: https://github.com/owner/repo/tree/branch/path
+  const m = url.match(/^https?:\/\/github\.com\/([^\/]+)\/([^\/]+)\/tree\/([^\/]+)(\/.*)?$/);
+  if (!m) return null;
+  return {
+    owner: m[1],
+    repo: m[2],
+    branch: m[3],
+    path: m[4] ? m[4].replace(/^\//, '') : ''
+  };
+}
+
+function apiHeaders() {
+  const h = { 'Accept': 'application/vnd.github.v3+json' };
+  const t = getToken();
+  if (t) h['Authorization'] = 'token ' + t;
+  return h;
+}
+
+// ─── Fetch file tree recursively ─────────────────────────────────────────────
+async function fetchTree(owner, repo, branch, path) {
+  // Use git trees API for efficiency (single call, recursive)
+  const url = `https://api.github.com/repos/${owner}/${repo}/git/trees/${branch}?recursive=1`;
+  const res = await fetch(url, { headers: apiHeaders() });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    if (res.status === 401) throw new Error('401 Unauthorized — add a valid token');
+    if (res.status === 403) throw new Error('403 Forbidden — token may lack repo scope');
+    if (res.status === 404) throw new Error('404 Not Found — check the URL and token');
+    throw new Error(`GitHub API error ${res.status}: ${err.message || ''}`);
+  }
+  const data = await res.json();
+
+  if (data.truncated) {
+    setStatus('⚠ Tree is truncated (repo is very large). Only partial results shown.', 'info');
+  }
+
+  // Filter to files under the requested path
+  const prefix = path ? path + '/' : '';
+  return data.tree
+    .filter(item => item.type === 'blob' && item.path.startsWith(prefix))
+    .map(item => ({
+      path: item.path,
+      relativePath: path ? item.path.slice(prefix.length) : item.path,
+      size: item.size,
+      sha: item.sha,
+      download_url: `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${item.path}`
+    }));
+}
+
+// ─── Render tree ─────────────────────────────────────────────────────────────
+function renderTree(files) {
+  const el = document.getElementById('file-tree');
+  el.innerHTML = '';
+
+  // Group by directory
+  const seen = new Set();
+  const items = [];
+  for (const f of files) {
+    const parts = f.relativePath.split('/');
+    // Add dir rows
+    for (let i = 0; i < parts.length - 1; i++) {
+      const dir = parts.slice(0, i+1).join('/');
+      if (!seen.has(dir)) {
+        seen.add(dir);
+        items.push({ type: 'dir', name: parts[i], depth: i, path: dir });
+      }
+    }
+    items.push({ type: 'file', name: parts[parts.length-1], depth: parts.length-1, size: f.size, fullPath: f.relativePath });
+  }
+
+  for (const item of items) {
+    const div = document.createElement('div');
+    div.className = 'tree-item ' + item.type;
+    div.style.paddingLeft = (8 + item.depth * 18) + 'px';
+    div.innerHTML = `
+      <span class="tree-icon">${item.type === 'dir' ? '📁' : '📄'}</span>
+      <span class="tree-name">${item.name}</span>
+      ${item.size ? `<span class="tree-size">${formatSize(item.size)}</span>` : ''}
+    `;
+    el.appendChild(div);
+  }
+
+  const totalSize = files.reduce((s, f) => s + (f.size||0), 0);
+  document.getElementById('tree-stats').textContent =
+    `${files.length} files · ${formatSize(totalSize)}`;
+  document.getElementById('tree-wrap').style.display = 'block';
+}
+
+// ─── Main fetch ───────────────────────────────────────────────────────────────
+async function startFetch() {
+  const rawUrl = document.getElementById('url-input').value.trim();
+  if (!rawUrl) { setStatus('Please enter a GitHub directory URL.', 'error'); return; }
+
+  parsedInfo = parseGitHubURL(rawUrl);
+  if (!parsedInfo) {
+    setStatus('Could not parse URL. Expected: https://github.com/owner/repo/tree/branch/path', 'error');
+    return;
+  }
+
+  document.getElementById('fetch-btn').disabled = true;
+  document.getElementById('dl-btn') && (document.getElementById('dl-btn').disabled = true);
+  document.getElementById('tree-wrap').style.display = 'none';
+  document.getElementById('status').style.display = 'none';
+  allFiles = [];
+
+  try {
+    setProgress(10, 'Fetching file tree…');
+    const { owner, repo, branch, path } = parsedInfo;
+    setStatus(`Fetching tree for ${owner}/${repo} @ ${branch}${path ? '/'+path : ''}…`, 'info');
+
+    allFiles = await fetchTree(owner, repo, branch, path);
+
+    if (allFiles.length === 0) {
+      setStatus('No files found at this path. Check the URL and branch name.', 'error');
+      hideProgress();
+      document.getElementById('fetch-btn').disabled = false;
+      return;
+    }
+
+    setProgress(100, 'Tree loaded');
+    setStatus(`Found ${allFiles.length} file${allFiles.length !== 1 ? 's' : ''}. Ready to download.`, 'success');
+    renderTree(allFiles);
+  } catch (e) {
+    setStatus('Error: ' + e.message, 'error');
+    hideProgress();
+  }
+
+  document.getElementById('fetch-btn').disabled = false;
+}
+
+// ─── Download ZIP ─────────────────────────────────────────────────────────────
+async function downloadZip() {
+  if (!allFiles.length) return;
+  const { owner, repo, branch, path } = parsedInfo;
+  const dlBtn = document.getElementById('dl-btn');
+  dlBtn.disabled = true;
+  dlBtn.textContent = '⏳ Zipping…';
+
+  const zip = new JSZip();
+  const dirName = (path ? path.split('/').pop() : repo) || repo;
+
+  let done = 0;
+  const total = allFiles.length;
+  const CONCURRENCY = 6;
+
+  async function fetchFile(file) {
+    const headers = {};
+    const t = getToken();
+    if (t) headers['Authorization'] = 'token ' + t;
+
+    // For private repos use API blob endpoint with auth
+    let content;
+    const res = await fetch(file.download_url, { headers });
+    if (!res.ok) {
+      // fallback: try API blob
+      const blobRes = await fetch(
+        `https://api.github.com/repos/${owner}/${repo}/git/blobs/${file.sha}`,
+        { headers: { ...apiHeaders(), 'Accept': 'application/vnd.github.v3.raw' } }
+      );
+      if (!blobRes.ok) throw new Error(`Failed to fetch ${file.relativePath}: ${blobRes.status}`);
+      content = await blobRes.arrayBuffer();
+    } else {
+      content = await res.arrayBuffer();
+    }
+    zip.file(dirName + '/' + file.relativePath, content);
+    done++;
+    const pct = 10 + (done / total) * 85;
+    setProgress(pct, `Downloading files… ${done}/${total}`);
+  }
+
+  try {
+    setProgress(10, 'Starting download…');
+    // Concurrent fetch with pool
+    const queue = [...allFiles];
+    const workers = Array.from({ length: CONCURRENCY }, async () => {
+      while (queue.length) {
+        await fetchFile(queue.shift());
+      }
+    });
+    await Promise.all(workers);
+
+    setProgress(97, 'Generating ZIP…');
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+    setProgress(100, 'Done!');
+
+    // Trigger download
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${dirName}.zip`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+
+    setStatus(`✓ Downloaded ${dirName}.zip (${allFiles.length} files)`, 'success');
+  } catch (e) {
+    setStatus('Download error: ' + e.message, 'error');
+  }
+
+  dlBtn.disabled = false;
+  dlBtn.textContent = '⬇ Download ZIP';
+}
+
+// ─── Reset ────────────────────────────────────────────────────────────────────
+function resetAll() {
+  allFiles = [];
+  parsedInfo = null;
+  document.getElementById('url-input').value = '';
+  document.getElementById('status').style.display = 'none';
+  document.getElementById('tree-wrap').style.display = 'none';
+  hideProgress();
+}
+
+// Allow Enter key on URL input
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('url-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') startFetch();
+  });
+});
+</script>
+</body>
+</html>
